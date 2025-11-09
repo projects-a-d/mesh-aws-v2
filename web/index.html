@@ -1,37 +1,27 @@
 <!DOCTYPE html>
 <html>
-
 <head>
-    <meta charset="utf-8">
-    <title>Mesh Link (Sandbox)</title>
+  <meta charset="utf-8">
+  <title>Mesh Demo (Sandbox)</title>
 </head>
 
-<body>
-    <button id="btn">Open Mesh</button>
+<body style="font-family: system-ui; padding: 2rem;">
+  <h1>Mesh Demo (Sandbox)</h1>
 
-    <script type="module">
-        import { createLink } from "https://esm.sh/@meshconnect/web-link-sdk@latest";
+  <button id="btnLink">Open Mesh</button>
+  <button id="btnHoldings" disabled>Get Holdings</button>
 
-        // IMPORTANT: this must be your full API Gateway URL + route
-        const API_URL = "https://9oz3o40xpg.execute-api.us-east-1.amazonaws.com/mesh/link-token";
+  <pre id="holdings"></pre>
 
-        const logEl = document.getElementById("log");
-        const log = (msg) => { if (logEl) logEl.textContent += msg + "\n"; };
+  <script type="module">
+    import { setupMesh } from "./mesh.js";
 
-        // Initialize the Mesh Link SDK once
-        const mesh = createLink({
-            onSuccess: (evt) => log("Mesh onSuccess: " + JSON.stringify(evt)),
-            onExit: (evt) => log("Mesh onExit: " + JSON.stringify(evt)),
-            onEvent: (evt) => log("Mesh onEvent: " + JSON.stringify(evt)),
-        });
+    setupMesh({
+      linkBtn: document.getElementById("btnLink"),
+      holdingsBtn: document.getElementById("btnHoldings"),
+      holdingsOutput: document.getElementById("holdings")
+    });
+  </script>
 
-        document.getElementById("btn").onclick = async () => {
-            const resp = await fetch(API_URL, { method: "POST" });
-            if (!resp.ok) return log(`HTTP ${resp.status}: ${await resp.text()}`);
-            const { linkToken } = await resp.json();
-            mesh.openLink(linkToken);
-        };
-    </script>
 </body>
-
 </html>
