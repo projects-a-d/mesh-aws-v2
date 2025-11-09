@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>Mesh Link (Sandbox)</title>
+</head>
+
+<body>
+    <button id="btn">Open Mesh</button>
+
+    <script type="module">
+        import { createLink } from "https://esm.sh/@meshconnect/web-link-sdk@latest";
+
+        // IMPORTANT: this must be your full API Gateway URL + route
+        const API_URL = "https://9oz3o40xpg.execute-api.us-east-1.amazonaws.com/mesh/link-token";
+
+        const logEl = document.getElementById("log");
+        const log = (msg) => { if (logEl) logEl.textContent += msg + "\n"; };
+
+        // Initialize the Mesh Link SDK once
+        const mesh = createLink({
+            onSuccess: (evt) => log("Mesh onSuccess: " + JSON.stringify(evt)),
+            onExit: (evt) => log("Mesh onExit: " + JSON.stringify(evt)),
+            onEvent: (evt) => log("Mesh onEvent: " + JSON.stringify(evt)),
+        });
+
+        document.getElementById("btn").onclick = async () => {
+            const resp = await fetch(API_URL, { method: "POST" });
+            if (!resp.ok) return log(`HTTP ${resp.status}: ${await resp.text()}`);
+            const { linkToken } = await resp.json();
+            mesh.openLink(linkToken);
+        };
+    </script>
+</body>
+
+</html>
