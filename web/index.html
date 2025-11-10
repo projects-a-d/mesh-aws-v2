@@ -3,27 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <title>Mesh Demo (Sandbox)</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
 </head>
-
 <body style="font-family: system-ui; padding: 2rem; max-width: 750px;">
   <h1>Mesh Demo (Sandbox)</h1>
 
-  <div style="display:flex; gap:.5rem;">
-    <button id="btnLink">Open Mesh</button>
-    <button id="btnHoldings" disabled>Get Holdings</button>
-  </div>
+  <button id="btnLink">Open Mesh</button>
+  <button id="btnHoldings" disabled>Get Holdings</button>
+  <button id="btnPay" disabled>Pay $50 (USDC)</button>
 
-  <div id="holdingsTable" style="margin-top: 1.25rem;"></div>
+  <h3 style="margin-top:1.5rem;">Portfolio (JSON)</h3>
+  <pre id="holdings" style="white-space:pre-wrap;"></pre>
 
   <script type="module">
     import { setupMesh } from "./mesh.js";
 
     setupMesh({
-      // Wire up buttons / output container from the page
-      linkBtn: document.getElementById("btnLink"),
-      holdingsBtn: document.getElementById("btnHoldings"),
-      holdingsOutput: document.getElementById("holdingsTable"),
+      linkBtn:        document.getElementById("btnLink"),
+      holdingsBtn:    document.getElementById("btnHoldings"),
+      payBtn:         document.getElementById("btnPay"),
+      holdingsOutput: document.getElementById("holdings")
     });
   </script>
 </body>

@@ -102,6 +102,13 @@ resource "aws_apigatewayv2_route" "get_portfolio" {
   target    = "integrations/${aws_apigatewayv2_integration.lambda_proxy.id}"
 }
 
+#POST /mesh/transfer
+resource "aws_apigatewayv2_route" "post_transfer" {
+  api_id    = aws_apigatewayv2_api.http_api.id
+  route_key = "POST /mesh/transfer"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda_proxy.id}"
+}
+
 ###############################################################################
 # Stage (auto-deploy so changes go live instantly)
 ###############################################################################

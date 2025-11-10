@@ -1,83 +1,31 @@
-// mesh.js — handles Mesh Link, session creation, portfolio fetch, and UI rendering
+// mesh.js — Mesh Link + session + holdings + transfer
 
-export function setupMesh({ linkBtn, holdingsBtn, holdingsOutput }) {
+export function setupMesh({ linkBtn, holdingsBtn, holdingsOutput, payBtn }) {
   import("https://esm.sh/@meshconnect/web-link-sdk@latest")
     .then(({ createLink }) => {
-
-      const API_BASE = "https://9oz3o40xpg.execute-api.us-east-1.amazonaws.com";
-      const LINKTOKEN_URL = `${API_BASE}/mesh/link-token`;
-      const SESSION_URL   = `${API_BASE}/mesh/session`;
-      const PORTFOLIO_URL = `${API_BASE}/mesh/portfolio`;
+      const API_BASE       = "https://9oz3o40xpg.execute-api.us-east-1.amazonaws.com";
+      const LINKTOKEN_URL  = `${API_BASE}/mesh/link-token`;
+      const SESSION_URL    = `${API_BASE}/mesh/session`;
+      const PORTFOLIO_URL  = `${API_BASE}/mesh/portfolio`;
+      const TRANSFER_URL   = `${API_BASE}/mesh/transfer`;
 
       let sessionId = null;
 
-      // ---------- Logger ----------
-      const SHOW_FULL_TOKENS = false; // set to false to mask tokens in logs
+      const logStep = (label, data = null) =>
+        console.log(`[${new Date().toISOString()}] [${label}]`, data ?? "");
 
-      const now = () => new Date().toISOString();
-      const mask = (t) => {
-        if (!t || SHOW_FULL_TOKENS) return t;
-        const s = String(t);
-        if (s.length <= 12) return s;
-        return `${s.slice(0,6)}…${s.slice(-6)}`;
-      };
-
-      function logStep(label, data = null) {
-        if (data && data.linkToken) data.linkToken = mask(data.linkToken);
-        if (data && data.accessToken) data.accessToken = mask(data.accessToken);
-        if (data && data.refreshToken) data.refreshToken = mask(data.refreshToken);
-        console.log(`[${now()}] [${label}]`, data ?? "");
+      // Render holdings as JSON (keeps UI simple, per your preference)
+      function renderHoldingsJSON(data) {
+        if (!holdingsOutput) return;
+        holdingsOutput.textContent = JSON.stringify(data, null, 2);
       }
 
-      // ---------- Render Holdings Table ----------
-      function renderHoldingsTable(data, container) {
-        const crypto = data?.holdings?.content?.cryptocurrencyPositions || [];
-
-        if (!crypto.length) {
-          container.innerHTML = "<p>No holdings found.</p>";
-          return;
-        }
-
-        let html = `
-          <table style="border-collapse: collapse; width: 100%;">
-            <thead>
-              <tr>
-                <th style="border-bottom: 1px solid #ccc; text-align:left; padding:8px;">Symbol</th>
-                <th style="border-bottom: 1px solid #ccc; text-align:right; padding:8px;">Amount</th>
-                <th style="border-bottom: 1px solid #ccc; text-align:right; padding:8px;">Price</th>
-                <th style="border-bottom: 1px solid #ccc; text-align:right; padding:8px;">Market Value</th>
-                <th style="border-bottom: 1px solid #ccc; text-align:right; padding:8px;">Cost Basis</th>
-              </tr>
-            </thead>
-            <tbody>
-        `;
-
-        for (const p of crypto) {
-          html += `
-            <tr>
-              <td style="padding:6px 8px;">${p.symbol}</td>
-              <td style="padding:6px 8px; text-align:right;">${p.amount}</td>
-              <td style="padding:6px 8px; text-align:right;">$${p.lastPrice.toFixed(2)}</td>
-              <td style="padding:6px 8px; text-align:right;">$${p.marketValue.toFixed(2)}</td>
-              <td style="padding:6px 8px; text-align:right;">$${p.costBasis}</td>
-            </tr>
-          `;
-        }
-
-        html += `</tbody></table>`;
-        container.innerHTML = html;
-      }
-
-      // ---------- Create Mesh Link Instance ----------
       const mesh = createLink({
         onSuccess: (evt) => logStep("Mesh onSuccess", evt),
-
         onExit:    (evt) => logStep("Mesh onExit", evt),
-
         onEvent:   (evt) => {
           logStep("Mesh onEvent", evt);
 
-          // Handle connection event
           if (evt.type === "integrationConnected") {
             logStep("Integration connected");
 
@@ -90,14 +38,13 @@ export function setupMesh({ linkBtn, holdingsBtn, holdingsOutput }) {
             }
 
             logStep("Creating backend session");
-
             fetch(SESSION_URL, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 accountToken: {
                   accessToken: accountToken.accessToken,
-                  refreshToken: accountToken.refreshToken
+                  refreshToken: accountToken.refreshToken,
                 },
                 type
               })
@@ -106,47 +53,71 @@ export function setupMesh({ linkBtn, holdingsBtn, holdingsOutput }) {
             .then(d => {
               sessionId = d.sessionId;
               logStep("Session created", { sessionId });
-
-              // Enable holdings button
-              holdingsBtn.disabled = false;
+              if (holdingsBtn) holdingsBtn.disabled = false;
+              if (payBtn)      payBtn.disabled = false;
             })
             .catch(err => console.error("Session error:", err));
           }
-        }
+        },
       });
 
-      // ---------- Open Mesh Link ----------
-      linkBtn.onclick = async () => {
-        logStep("Requesting link token");
+      // Open Mesh Link
+      if (linkBtn) {
+        linkBtn.onclick = async () => {
+          logStep("Requesting link token");
+          const r = await fetch(LINKTOKEN_URL, { method: "POST" });
+          if (!r.ok) return console.error("Link token error:", await r.text());
+          const { linkToken } = await r.json();
+          logStep("Opening Mesh Link", { linkToken });
+          mesh.openLink(linkToken); // Choose Coinbase; Sandbox MFA is 123456
+        };
+      }
 
-        const r = await fetch(LINKTOKEN_URL, { method: "POST" });
-        if (!r.ok) return console.error("Link token error:", await r.text());
+      // Get Holdings (uses stored session)
+      if (holdingsBtn) {
+        holdingsBtn.onclick = async () => {
+          if (!sessionId) return logStep("No sessionId found");
+          logStep("Requesting holdings");
+          const r = await fetch(`${PORTFOLIO_URL}?session=${encodeURIComponent(sessionId)}`);
+          if (!r.ok) return console.error("Holdings error:", await r.text());
+          const data = await r.json();
+          logStep("Holdings received", data);
+          renderHoldingsJSON(data);
+        };
+      }
 
-        const { linkToken } = await r.json();
+      // Pay $50 USDC (server-side API call, no re-open of Link)
+      if (payBtn) {
+        payBtn.onclick = async () => {
+          if (!sessionId) return logStep("No sessionId found");
+          logStep("Initiating transfer");
 
-        // NEW: log the linkToken (masked or full based on flag)
-        logStep("Link token received", { linkToken });
+          const r = await fetch(TRANSFER_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              session:   sessionId,
+              amount:    50,
+              symbol:    "USDC",
+              // IMPORTANT: Mesh expects `targetAddress`, not `toAddress`
+              targetAddress: "0x0Ff0000f0A0f0000F0F000000000ffFf00f0F0f0",
+              networkId: "ethereum-mainnet"
+            }),
+          });
 
-        logStep("Opening Mesh Link");
-        mesh.openLink(linkToken);
-      };
+          if (!r.ok) {
+            return console.error("Transfer error:", await r.text());
+          }
+          const data = await r.json();
+          logStep("Transfer response", data);
 
-      // ---------- Fetch Holdings ----------
-      holdingsBtn.onclick = async () => {
-        if (!sessionId) return logStep("No sessionId found");
-
-        logStep("Requesting holdings");
-
-        const r = await fetch(`${PORTFOLIO_URL}?session=${encodeURIComponent(sessionId)}`);
-        if (!r.ok) {
-          console.error("Holdings error:", await r.text());
-          return;
-        }
-
-        const data = await r.json();
-        logStep("Holdings received", data);
-
-        renderHoldingsTable(data, holdingsOutput);
-      };
+          // Optional: refresh holdings a moment later
+          setTimeout(async () => {
+            logStep("Refreshing holdings");
+            const rr = await fetch(`${PORTFOLIO_URL}?session=${encodeURIComponent(sessionId)}`);
+            if (rr.ok) renderHoldingsJSON(await rr.json());
+          }, 2000);
+        };
+      }
     });
 }
