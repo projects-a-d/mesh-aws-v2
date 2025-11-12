@@ -3,7 +3,7 @@
 export function setupMesh({ linkBtn, holdingsBtn, holdingsOutput, payBtn }) {
   import("https://esm.sh/@meshconnect/web-link-sdk@latest")
     .then(({ createLink }) => {
-      const API_BASE       = "https://9oz3o40xpg.execute-api.us-east-1.amazonaws.com";
+      const API_BASE       = "https://bjan4s6nfc.execute-api.us-east-1.amazonaws.com";
       const LINKTOKEN_URL  = `${API_BASE}/mesh/link-token`;
       const SESSION_URL    = `${API_BASE}/mesh/session`;
       const PORTFOLIO_URL  = `${API_BASE}/mesh/portfolio`;
