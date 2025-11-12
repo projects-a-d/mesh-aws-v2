@@ -1,15 +1,14 @@
-# app.py — Lambda (API Gateway HTTP API v2.0)
-import json, os, uuid, urllib.request, urllib.error
+# app.py
+import json, os, urllib.request
+import urllib.error
 
 MESH_BASE = "https://sandbox-integration-api.meshconnect.com"
-LINKTOKEN_URL   = f"{MESH_BASE}/api/v1/linktoken"
+LINKTOKEN_URL = f"{MESH_BASE}/api/v1/linktoken"
 BALANCE_GET_URL = f"{MESH_BASE}/api/v1/holdings/get"
-TRANSFER_URL    = f"{MESH_BASE}/api/v1/transfers"  # <— add this
 
 CLIENT_ID = os.environ["MESH_CLIENT_ID"]
 CLIENT_SECRET = os.environ["MESH_CLIENT_SECRET"]
 
-# Demo-only in-memory store: sessionId -> tokens
 SESSIONS = {}
 
 def _resp(status=200, body=None, headers=None):
@@ -19,135 +18,139 @@ def _resp(status=200, body=None, headers=None):
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "OPTIONS,GET,POST",
             "Access-Control-Allow-Headers": "Content-Type,Authorization",
-            **(headers or {}),
         },
         "body": json.dumps(body or {}),
     }
 
-def _options():
-    return {
-        "statusCode": 200,
-        "headers": {
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "OPTIONS,GET,POST",
-            "Access-Control-Allow-Headers": "Content-Type,Authorization",
-        },
-        "body": "",
-    }
+def _options():  # CORS preflight
+    return _resp()
 
-def _post(url, data_obj, headers=None):
+def _post(url, data_obj):
     req = urllib.request.Request(
         url,
-        data=json.dumps(data_obj).encode("utf-8"),
+        data=json.dumps(data_obj).encode(),
         headers={
             "Content-Type": "application/json",
             "X-Client-Id": CLIENT_ID,
             "X-Client-Secret": CLIENT_SECRET,
-            **(headers or {}),
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return json.loads(resp.read().decode())
+    
+# helper that returns (status_code, parsed_json_or_text)
+def _post_with_body(url, data_obj):
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(data_obj).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "X-Client-Id": CLIENT_ID,
+            "X-Client-Secret": CLIENT_SECRET,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.getcode(), json.loads(resp.read().decode())
+    except urllib.error.HTTPError as he:
+        try:
+            raw = he.read().decode()
+        except Exception:
+            raw = ""
+        # try to parse JSON; if fails, return text
+        try:
+            return he.code, json.loads(raw)
+        except Exception:
+            return he.code, {"raw": raw}
 
 def handler(event, _context):
-    # CORS preflight
-    if event.get("requestContext", {}).get("http", {}).get("method") == "OPTIONS":
+    method = event.get("requestContext", {}).get("http", {}).get("method", "")
+    path = event.get("requestContext", {}).get("http", {}).get("path", "")
+
+    if method == "OPTIONS":
         return _options()
 
-    method = event.get("requestContext", {}).get("http", {}).get("method")
-    path   = event.get("requestContext", {}).get("http", {}).get("path", "")
-
-    # --- POST /mesh/link-token
+    # ---- 1️⃣  Create link token (Connect)
     if method == "POST" and path.endswith("/mesh/link-token"):
         try:
-            data = _post(LINKTOKEN_URL, {"userId": "demo-user-123"})
-            token = data.get("content", {}).get("linkToken")
-            return _resp(200, {"linkToken": token})
+            payload = {"userId": "demo-user-123", "products": ["connect"]}
+            data = _post(LINKTOKEN_URL, payload)
+            return _resp(200, {"linkToken": data.get("content", {}).get("linkToken")})
         except Exception as e:
             return _resp(500, {"error": f"Failed to create linkToken: {e}"})
 
-    # --- POST /mesh/session
+    # ---- 2️⃣  Store session (same as before)
     if method == "POST" and path.endswith("/mesh/session"):
-        try:
-            body = json.loads(event.get("body") or "{}")
-            acc  = body.get("accountToken") or {}
-            atok = acc.get("accessToken")
-            rtok = acc.get("refreshToken")
-            typ  = (body.get("type") or "coinbase").lower()
-            if not atok:
-                return _resp(400, {"error": "Missing accessToken"})
+        body = json.loads(event.get("body") or "{}")
+        sid = body.get("session")
+        if not sid:
+            import uuid
             sid = str(uuid.uuid4())
-            SESSIONS[sid] = {"authToken": atok, "refreshToken": rtok, "type": typ}
-            return _resp(200, {"sessionId": sid})
-        except Exception as e:
-            return _resp(500, {"error": f"Failed to create session: {e}"})
+        SESSIONS[sid] = {
+            "authToken": body.get("accountToken", {}).get("accessToken"),
+            "refreshToken": body.get("accountToken", {}).get("refreshToken"),
+            "type": (body.get("type") or "coinbase").lower(),
+        }
+        return _resp(200, {"sessionId": sid})
 
-    # --- GET /mesh/portfolio?session=...
+    # ---- 3️⃣  Holdings (unchanged)
     if method == "GET" and path.endswith("/mesh/portfolio"):
         qs = event.get("rawQueryString") or ""
         session = None
         for part in qs.split("&"):
-            if not part:
-                continue
             k, _, v = part.partition("=")
             if k == "session":
                 session = v
-                break
-
         if not session or session not in SESSIONS:
             return _resp(400, {"error": "Invalid or missing session"})
         entry = SESSIONS[session]
-
         try:
             data = _post(BALANCE_GET_URL, {
                 "authToken": entry["authToken"],
                 "type": entry["type"],
-                "includeMarketValue": True
+                "includeMarketValue": True,
             })
             return _resp(200, {"holdings": data})
-        except urllib.error.HTTPError as he:
-            try:
-                raw = he.read().decode("utf-8")
-            except Exception:
-                raw = ""
-            return _resp(502, {"error": f"Upstream {he.code} from Mesh", "body": raw})
         except Exception as e:
-            return _resp(500, {"error": f"Failed to fetch portfolio: {e}"})
+            return _resp(500, {"error": f"Failed to fetch holdings: {e}"})
 
-    # --- POST /mesh/transfer   (NEW)
-    # Body: { session, amount, symbol, targetAddress, networkId }
-    if method == "POST" and path.endswith("/mesh/transfer"):
+    # ---- 4️⃣  Payment link-token (new)
+    if method == "POST" and path.endswith("/mesh/link-token/pay"):
         try:
-            body = json.loads(event.get("body") or "{}")
-            sid  = body.get("session")
-            if not sid or sid not in SESSIONS:
-                return _resp(400, {"error": "Invalid or missing session"})
-            entry = SESSIONS[sid]
-
-            # inside: if method == "POST" and path.endswith("/mesh/transfer"):
-            transfer_data = {
-                "authToken": entry["authToken"],
-                "type": entry["type"],
-                "amount": body.get("amount", 50),          # $50
-                "symbol": body.get("symbol", "USDC"),      # USDC
-                "targetAddress": body.get("targetAddress"),# <-- IMPORTANT: use targetAddress
-                "networkId": body.get("networkId", "ethereum-mainnet")
+            payload = {
+                "userId": "demo-user-123",
+                "products": ["transfer"],
+                "integrationId": "47624467-e52e-4938-a41a-7926b6c27acf",
+                "transferOptions": {
+                    "toAddresses": [
+                        {
+                            "networkId": "e3c7fdd8-b1fc-4e51-85ae-bb276e075611",
+                            "symbol": "USDC",
+                            "address": "0x0Ff0000f0A0f0000F0F000000000ffFf00f0F0f0"
+                        }
+                    ],
+                    "amountInFiat": 50,
+                    "isInclusiveFeeEnabled": False,
+                    "generatePayLink": False
+                },
+                "restrictMultipleAccounts": True
             }
-
-            # basic validation
-            if not transfer_data["targetAddress"]:
-                return _resp(400, {"error": "targetAddress is required"})
-
-            data = _post(TRANSFER_URL, transfer_data)
-            return _resp(200, {"transfer": data})
-        except urllib.error.HTTPError as he:
-            try:
-                raw = he.read().decode("utf-8")
-            except Exception:
-                raw = ""
-            return _resp(502, {"error": f"Upstream {he.code} from Mesh", "body": raw})
+            
+            data = _post(LINKTOKEN_URL, payload)
+            token = data.get("content", {}).get("linkToken")
+            if not token:
+                return _resp(502, {"error": "Mesh did not return linkToken", "meshResponse": data})
+            return _resp(200, {"linkToken": token})
         except Exception as e:
-            return _resp(500, {"error": f"Failed to initiate transfer: {e}"})
+            return _resp(500, {"error": f"Failed to create pay linkToken: {e}"})
+
+        status, body = _post_with_body(LINKTOKEN_URL, payload)
+        if status >= 400:
+            # expose upstream body so you see *exactly* what Mesh wants
+            return _resp(500, {"error": "Mesh linktoken (transfer) failed", "upstream": body, "sent": payload})
+        token = (body or {}).get("content", {}).get("linkToken")
+        return _resp(200, {"linkToken": token})
 
     return _resp(404, {"message": "Not Found"})

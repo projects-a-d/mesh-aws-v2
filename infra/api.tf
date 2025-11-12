@@ -109,6 +109,13 @@ resource "aws_apigatewayv2_route" "post_transfer" {
   target    = "integrations/${aws_apigatewayv2_integration.lambda_proxy.id}"
 }
 
+#POST /mesh/link-token/pay
+resource "aws_apigatewayv2_route" "post_linktoken_pay" {
+  api_id    = aws_apigatewayv2_api.http_api.id
+  route_key = "POST /mesh/link-token/pay"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda_proxy.id}"
+}
+
 ###############################################################################
 # Stage (auto-deploy so changes go live instantly)
 ###############################################################################
