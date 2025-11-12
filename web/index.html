@@ -1,27 +1,62 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Mesh Demo (Sandbox)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
-<body style="font-family: system-ui; padding: 2rem; max-width: 750px;">
-  <h1>Mesh Demo (Sandbox)</h1>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>Mesh Demo (Sandbox)</h1>
+      <p class="subtle">Connect → View Holdings → Pay $50 USDC (Sandbox MFA: 123456)</p>
+    </header>
 
-  <button id="btnLink">Open Mesh</button>
-  <button id="btnHoldings" disabled>Get Holdings</button>
-  <button id="btnPay">Pay $50 (USDC)</button>
+    <section class="controls">
+      <button id="btnLink" class="btn">Open Mesh</button>
+      <button id="btnHoldings" class="btn" disabled>Get Holdings</button>
+      <button id="btnPay" class="btn btn-primary">Pay $50 (USDC)</button>
+      <span id="status" class="status">Ready</span>
+    </section>
 
-  <h3 style="margin-top:1.5rem;">Portfolio (JSON)</h3>
-  <pre id="holdings" style="white-space:pre-wrap;"></pre>
+    <section class="cards">
+      <article class="card">
+        <h2>Portfolio (Table)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Name</th>
+                <th>Amount</th>
+                <th>Last Price</th>
+                <th>Market Value</th>
+              </tr>
+            </thead>
+            <tbody id="holdingsRows">
+              <!-- Filled by mesh.js -->
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Portfolio (Raw JSON)</h2>
+        <pre id="holdings" class="code"></pre>
+      </article>
+    </section>
+  </main>
 
   <script type="module">
     import { setupMesh } from "./mesh.js";
-
     setupMesh({
       linkBtn:        document.getElementById("btnLink"),
       holdingsBtn:    document.getElementById("btnHoldings"),
       payBtn:         document.getElementById("btnPay"),
-      holdingsOutput: document.getElementById("holdings")
+      holdingsOutput: document.getElementById("holdings"),
+      holdingsRows:   document.getElementById("holdingsRows"),
+      statusEl:       document.getElementById("status")
     });
   </script>
 </body>
