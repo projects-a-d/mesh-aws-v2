@@ -88,6 +88,13 @@ resource "aws_apigatewayv2_route" "post_linktoken" {
   target    = "integrations/${aws_apigatewayv2_integration.lambda_proxy.id}"
 }
 
+# POST /mesh/link-token/sepolia
+resource "aws_apigatewayv2_route" "post_linktoken_sepolia" {
+  api_id    = aws_apigatewayv2_api.http_api.id
+  route_key = "POST /mesh/link-token/sepolia"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda_proxy.id}"
+}
+
 # POST /mesh/session
 resource "aws_apigatewayv2_route" "post_session" {
   api_id    = aws_apigatewayv2_api.http_api.id

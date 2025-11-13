@@ -8,8 +8,9 @@ const LINKTOKEN_URL     = `${API_BASE}/mesh/link-token`;
 const SESSION_URL       = `${API_BASE}/mesh/session`;
 const PORTFOLIO_URL     = `${API_BASE}/mesh/portfolio`;
 const LINKTOKEN_PAY_URL = `${API_BASE}/mesh/link-token/pay`;
+const LINKTOKEN_SEPOLIA_URL = `${API_BASE}/mesh/link-token/sepolia`;
 
-export function setupMesh({ linkBtn, holdingsBtn, payBtn, holdingsOutput, holdingsRows, statusEl }) {
+export function setupMesh({ linkBtn, holdingsBtn, payBtn, sepoliaBtn, holdingsOutput, holdingsRows, statusEl }) {
   let sessionId = null;
 
   const log = (label, data) => console.log(`[${new Date().toISOString()}] [${label}]`, data ?? "");
@@ -114,4 +115,27 @@ export function setupMesh({ linkBtn, holdingsBtn, payBtn, holdingsOutput, holdin
     setStatus("Opening Mesh (Pay) …");
     mesh.openLink(linkToken); // Mesh decides: connect if needed, else show transfer UI
   };
+
+    // --- Sepolia self-custody (MetaMask) demo ---
+  if (sepoliaBtn) {
+    sepoliaBtn.onclick = async () => {
+      log("Requesting Sepolia link token");
+      try {
+        const r = await fetch(LINKTOKEN_SEPOLIA_URL, { method: "POST" });
+        if (!r.ok) {
+          const text = await r.text();
+          log("sepolia linkToken error", text);
+          setStatus?.("Sepolia linkToken error", "warn");
+          return;
+        }
+        const { linkToken } = await r.json();
+        log("Opening Mesh Link (Sepolia)", { linkToken });
+        setStatus?.("Opening Mesh Link (Sepolia)...");
+        mesh.openLink(linkToken);  // This should bring up MetaMask on Sepolia
+      } catch (e) {
+        log("sepolia linkToken exception", e);
+        setStatus?.("Sepolia linkToken exception", "warn");
+      }
+    };
+  }
 }

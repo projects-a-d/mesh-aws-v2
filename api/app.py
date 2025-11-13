@@ -152,5 +152,43 @@ def handler(event, _context):
             return _resp(500, {"error": "Mesh linktoken (transfer) failed", "upstream": body, "sent": payload})
         token = (body or {}).get("content", {}).get("linkToken")
         return _resp(200, {"linkToken": token})
+    
+        # ---- 5️⃣  Sepolia MetaMask payment Link token
+    if method == "POST" and path.endswith("/mesh/link-token/sepolia"):
+        try:
+            payload = {
+                "userId": "demo-user-123",
+                "products": ["transfer"],
+                # MetaMask integration
+                "integrationId": "34aeb688-decb-485f-9d80-b66466783394",
+                "transferOptions": {
+                    "transactionId": "sepolia-test-001",
+                    "transferType": "payment",
+                    "toAddresses": [
+                        {
+                            "symbol": "SEPOLIAETH",
+                            "address": "0xe46e4053840965fbcc3c6d7de400d1f3ac434d73",
+                            "networkId": "03b2d786-7092-4a6a-9737-d6013e21819b",
+                            "amount": 0.001,
+                        }
+                    ],
+                },
+                "restrictMultipleAccounts": True,
+            }
+
+            data = _post(LINKTOKEN_URL, payload)
+            token = (data or {}).get("content", {}).get("linkToken")
+            if not token:
+                return _resp(
+                    502,
+                    {
+                        "error": "Mesh did not return linkToken for Sepolia transfer",
+                        "meshResponse": data,
+                        "payloadSent": payload,
+                    },
+                )
+            return _resp(200, {"linkToken": token})
+        except Exception as e:
+            return _resp(500, {"error": f"Failed to create Sepolia pay linkToken: {e}"})
 
     return _resp(404, {"message": "Not Found"})
