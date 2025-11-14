@@ -1,40 +1,49 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="utf-8" />
   <title>Mesh Demo (Sandbox)</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-
 <body>
   <main class="container">
     <header class="header">
       <h1>Mesh Demo (Sandbox)</h1>
-      <p class="subtle">Connect → View Holdings → Pay $50 USDC (Sandbox MFA: 123456)</p>
+      <p class="subtle">
+        Connect → View Holdings → Pay $50 USDC → Test Sepolia Transfer
+        <span class="pill pill-muted">Sandbox MFA: 123456</span>
+      </p>
     </header>
-    
+
     <section class="controls">
-      <button id="btnLink" class="btn">Open Mesh</button>
-      <button id="btnHoldings" class="btn" disabled>Get Holdings</button>
-      <button id="btnPay" class="btn btn-primary">Pay $50 (USDC)</button>
-      <button id="btnSepolia" class="btn">Test Sepolia Transfer (MetaMask)</button>
-      <span id="status" class="status">Ready</span>
+      <div class="controls-left">
+        <button id="btnLink" class="btn btn-primary">Open Mesh</button>
+        <button id="btnHoldings" class="btn" disabled>Get Holdings</button>
+        <button id="btnPay" class="btn">Pay $50 (USDC)</button>
+        <button id="btnSepolia" class="btn btn-ghost">
+          Test Sepolia Transfer (MetaMask)
+        </button>
+      </div>
+      <div class="controls-right">
+        <span id="status" class="status">Ready</span>
+      </div>
     </section>
 
     <section class="cards">
       <article class="card">
-        <h2>Portfolio (Table)</h2>
+        <div class="card-header">
+          <h2>Portfolio (Table)</h2>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Symbol</th>
                 <th>Name</th>
-                <th>Amount</th>
-                <th>Last Price</th>
-                <th>Market Value</th>
+                <th class="num">Amount</th>
+                <th class="num">Last Price</th>
+                <th class="num">Market Value</th>
               </tr>
             </thead>
             <tbody id="holdingsRows">
@@ -45,7 +54,9 @@
       </article>
 
       <article class="card">
-        <h2>Portfolio (Raw JSON)</h2>
+        <div class="card-header">
+          <h2>Portfolio (Raw JSON)</h2>
+        </div>
         <pre id="holdings" class="code"></pre>
       </article>
     </section>
@@ -53,16 +64,16 @@
 
   <script type="module">
     import { setupMesh } from "./mesh.js";
+
     setupMesh({
-      linkBtn: document.getElementById("btnLink"),
-      holdingsBtn: document.getElementById("btnHoldings"),
-      payBtn: document.getElementById("btnPay"),
-      sepoliaBtn: document.getElementById("btnSepolia"),
+      linkBtn:        document.getElementById("btnLink"),
+      holdingsBtn:    document.getElementById("btnHoldings"),
+      payBtn:         document.getElementById("btnPay"),
+      sepoliaBtn:     document.getElementById("btnSepolia"),
       holdingsOutput: document.getElementById("holdings"),
-      holdingsRows: document.getElementById("holdingsRows"),
-      statusEl: document.getElementById("status")
+      holdingsRows:   document.getElementById("holdingsRows"),
+      statusEl:       document.getElementById("status"),
     });
   </script>
 </body>
-
 </html>
